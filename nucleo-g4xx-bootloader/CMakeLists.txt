@@ -37,9 +37,8 @@ add_executable(${CMAKE_PROJECT_NAME})
 # Add STM32CubeMX generated sources
 add_subdirectory(cmake/stm32cubemx)
 
-set(SHARED_LIBS
-    ${CMAKE_CURRENT_SOURCE_DIR}/../shared
-)
+get_filename_component(SHARED_LIBS_ABS "${CMAKE_CURRENT_SOURCE_DIR}/../shared" ABSOLUTE)
+file(GLOB SHARED_INCLUDES_HEADERS "${SHARED_LIBS_ABS}/Inc/*.h")
 
 # Link directories setup
 target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
@@ -48,13 +47,13 @@ target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
 
 # Add sources to executable
 target_sources(${CMAKE_PROJECT_NAME} PRIVATE
+    Core/Src/bootloader.c
     # Add user sources here
-    ${CMAKE_CURRENT_SOURCE_DIR}/Core/Src/bootloader.c
 )
 
 # Add include paths
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
-    ${SHARED_LIBS}
+    ${SHARED_LIBS_ABS}/Inc
     # Add user defined include paths
 )
 
@@ -80,8 +79,7 @@ target_link_libraries(${CMAKE_PROJECT_NAME}
 
 # Force Absolute Paths
 get_filename_component(SHARED_LIBS_ABS "${CMAKE_CURRENT_SOURCE_DIR}/../shared" ABSOLUTE)
-file(GLOB SHARED_HEADERS "${SHARED_LIBS_ABS}/*.h")
-
+file(GLOB SHARED_INCLUDES_HEADERS "${SHARED_LIBS_ABS}/Inc/*.h")
 
 set(LINKER_SCRIPT_TEMPLATE "${CMAKE_CURRENT_SOURCE_DIR}/STM32G474XX_FLASH.ld.S")
 set(GENERATED_LINKER_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/STM32G474XX_FLASH.ld")
@@ -92,10 +90,10 @@ add_custom_command(
     COMMAND ${CMAKE_C_COMPILER} -E -P -xc
             "-D__LINKER_SCRIPT__"           # Define a macro to conditionally include content in the template
             "-I${CMAKE_CURRENT_SOURCE_DIR}" 
-            "-I${SHARED_LIBS_ABS}"          # Absolute path to shared folder
+            "-I${SHARED_LIBS_ABS}/Inc"          # Absolute path to shared folder
             "${LINKER_SCRIPT_TEMPLATE}" 
             -o "${GENERATED_LINKER_SCRIPT}"
-    DEPENDS "${LINKER_SCRIPT_TEMPLATE}" "${SHARED_HEADERS}"
+    DEPENDS "${LINKER_SCRIPT_TEMPLATE}" "${SHARED_INCLUDES_HEADERS}"
     COMMENT "Preprocessing linker script..."
     WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
     VERBATIM
