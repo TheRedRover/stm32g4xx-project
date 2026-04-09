@@ -47,8 +47,8 @@ file(GLOB SHARED_INCLUDES_HEADERS "${SHARED_LIBS_ABS}/Inc/*.h")
 include(cmake/extract_public_key.cmake)
 #######################################################################################
 
-set (TINYCRYPT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/Middlewares/tinycrypt")
-set (MICROECC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/Middlewares/micro-ecc")
+set (TINYCRYPT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../shared/Middlewares/tinycrypt")
+set (MICROECC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../shared/Middlewares/micro-ecc")
 set (TINYCRYPT_LIB ${TINYCRYPT_DIR}/lib/)
 
 # Link directories setup
@@ -60,16 +60,20 @@ target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
 target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     Core/Src/bootloader.c
     Core/Src/first_boot.c
+    Core/Src/modbus_ota.c
     ${TINYCRYPT_LIB}/source/sha256.c
     ${TINYCRYPT_LIB}/source/utils.c
     ${MICROECC_DIR}/uECC.c
     ${PUBLIC_KEY_C}
     ${SHARED_LIBS_ABS}/Src/helpers.c
+    ${SHARED_LIBS_ABS}/Src/modbus_rtu.c
+    ${SHARED_LIBS_ABS}/Src/storage.c
     # Add user sources here
 )
 
 # Add include paths
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
+    Core/Inc
     ${TINYCRYPT_LIB}/include
     ${MICROECC_DIR}
     ${SHARED_LIBS_ABS}/Inc
