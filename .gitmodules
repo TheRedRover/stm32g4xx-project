@@ -3,4 +3,10 @@
 	url = git@github.com:intel/tinycrypt.git
 [submodule "shared/Middlewares/micro-ecc"]
 	path = shared/Middlewares/micro-ecc
-	url = https://github.com/kmackay/micro-ecc.git
+	url = git@github.com:kmackay/micro-ecc.git
+[submodule "nucleo-g4xx-bootloader/Middlewares/tinycrypt"]
+path = nucleo-g4xx-bootloader/Middlewares/tinycrypt
+url = git@github.com:intel/tinycrypt.git
+[submodule "nucleo-g4xx-bootloader/Middlewares/micro-ecc"]
+	path = shared/Middlewares/micro-ecc/micro-ecc
+url = git@github.com:kmackay/micro-ecc.git
