@@ -31,7 +31,8 @@ void Header_PrintMetadata(const fw_header_t *header)
 
     /* Cast to (unsigned long) to match %lX and %lu specifiers */
     printf("Header Location: 0x%08lX\r\n", (unsigned long) (uintptr_t) header);
-    printf("Magic Number:    0x%08lX (Match)\r\n", (unsigned long) header->magic_number);
+    printf("Magic Number:    0x%08lX (Match)\r\n",
+           (unsigned long) header->magic_number);
     printf("Firmware Size:   %lu bytes\r\n", (unsigned long) header->fw_size);
     Header_PrintVersion(header->version);
     printf("Git Commit:      %.8s\r\n", header->git_hash);

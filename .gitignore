@@ -3,3 +3,10 @@
 .vscode
 firmware
 **private_key.pem
+
+# Python virtual environment
+**venv**
+**__pycache__**
+
+# Doxygen generated output
+docs/doxygen/

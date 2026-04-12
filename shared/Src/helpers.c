@@ -10,12 +10,23 @@ static inline uint32_t min_u32(uint32_t a, uint32_t b)
   return (a < b) ? a : b;
 }
 
-static uint32_t FlashGetBank(uint32_t addr)
+uint32_t FlashGetBank(uint32_t addr)
 {
-  return (addr < (FLASH_BASE + FLASH_BANK_SIZE)) ? FLASH_BANK_1 : FLASH_BANK_2;
+  uint32_t bank =
+      (addr < (FLASH_BASE + FLASH_BANK_SIZE)) ? FLASH_BANK_1 : FLASH_BANK_2;
+
+  /* When BFB2=1 (SYSCFG_MEMRMP.FB_MODE) the CPU address space is swapped:
+   * logical bank-2 addresses resolve to physical bank 1 and vice versa.
+   * HAL_FLASHEx_Erase uses physical bank numbers, so invert when active. */
+  if (READ_BIT(SYSCFG->MEMRMP, SYSCFG_MEMRMP_FB_MODE) != 0U)
+  {
+    bank = (bank == FLASH_BANK_1) ? FLASH_BANK_2 : FLASH_BANK_1;
+  }
+
+  return bank;
 }
 
-static uint32_t FlashGetPage(uint32_t addr)
+uint32_t FlashGetPage(uint32_t addr)
 {
   if (addr < (FLASH_BASE + FLASH_BANK_SIZE))
   {
@@ -45,21 +56,21 @@ HAL_StatusTypeDef FlashCopyAreaBank2Bank(uint32_t src_addr,
 
   /* STM32G4 flash programming is 8-byte aligned */
   DBG_PRINT("Copying flash area: src=[%08" PRIX32 "], dest=[%08" PRIX32
-         "], len=[%" PRIu32 "] bytes\r\n",
-         (uint32_t) src_addr,
-         (uint32_t) dest_addr,
-         (uint32_t) len);
+            "], len=[%" PRIu32 "] bytes\r\n",
+            (uint32_t) src_addr,
+            (uint32_t) dest_addr,
+            (uint32_t) len);
   if (((src_addr & 0x7U) != 0U) || ((dest_addr & 0x7U) != 0U))
   {
     return HAL_ERROR;
   }
 
-  DBG_PRINT("  Flash copy: src=[%08" PRIX32 "], dest=[%08" PRIX32
+  DBG_PRINT("Flash copy: src=[%08" PRIX32 "], dest=[%08" PRIX32
             "], len=[%" PRIu32 "] bytes\r\n",
             (uint32_t) src_addr,
             (uint32_t) dest_addr,
             (uint32_t) len);
-  
+
   /* Basic overflow checks */
   if ((src_addr + len) < src_addr || (dest_addr + len) < dest_addr)
   {
@@ -79,11 +90,11 @@ HAL_StatusTypeDef FlashCopyAreaBank2Bank(uint32_t src_addr,
   erase.Page      = first_page;
   erase.NbPages   = nb_pages;
 
-  DBG_PRINT("  Erasing flash: bank=%" PRIu32 ", first_page=%" PRIu32
-         ", nb_pages=%" PRIu32 "\r\n",
-         (uint32_t) erase.Banks,
-         (uint32_t) erase.Page,
-         (uint32_t) erase.NbPages);
+  DBG_PRINT("Erasing flash: bank=%" PRIu32 ", first_page=%" PRIu32
+            ", nb_pages=%" PRIu32 "\r\n",
+            (uint32_t) erase.Banks,
+            (uint32_t) erase.Page,
+            (uint32_t) erase.NbPages);
 
   status = HAL_FLASHEx_Erase(&erase, &page_error);
   if (status != HAL_OK)
@@ -93,7 +104,7 @@ HAL_StatusTypeDef FlashCopyAreaBank2Bank(uint32_t src_addr,
   }
 
   /* Program copied data in double-words */
-  DBG_PRINT("  Programming flash: src=[%08" PRIX32 "], dest=[%08" PRIX32
+  DBG_PRINT("Programming flash: src=[%08" PRIX32 "], dest=[%08" PRIX32
             "], len=[%" PRIu32 "] bytes\r\n",
             (uint32_t) src_addr,
             (uint32_t) dest_addr,
@@ -116,7 +127,7 @@ HAL_StatusTypeDef FlashCopyAreaBank2Bank(uint32_t src_addr,
     remaining -= 8U;
   }
 
-  DBG_PRINT("  Remaining bytes to copy: %" PRIu32 "\r\n", (uint32_t) remaining);
+  DBG_PRINT("Remaining bytes to copy: %" PRIu32 "\r\n", (uint32_t) remaining);
 
   /* Tail bytes: pad with erased value 0xFF */
   if (remaining > 0U)
@@ -131,12 +142,12 @@ HAL_StatusTypeDef FlashCopyAreaBank2Bank(uint32_t src_addr,
     if (status != HAL_OK)
     {
 
-      DBG_PRINT("  Flash programming error: src=[%08" PRIX32 "], dest=[%08" PRIX32
-             "], len=[%" PRIu32 "] "
-             "bytes\r\n",
-             (uint32_t) src_addr,
-             (uint32_t) dest_addr,
-             (uint32_t) len);
+      DBG_PRINT("Flash programming error: src=[%08" PRIX32 "], dest=[%08" PRIX32
+                "], len=[%" PRIu32 "] "
+                "bytes\r\n",
+                (uint32_t) src_addr,
+                (uint32_t) dest_addr,
+                (uint32_t) len);
 
       HAL_FLASH_Lock();
       return status;

@@ -147,9 +147,16 @@ uint8_t Boot_ValidateFwCRC(const fw_header_t *header)
 }
 
 /**
- * @brief  This function is compute sha256 hash of the firmware for signature
+ * @brief  Computes the SHA-256 hash of the firmware image for signature
  * verification.
- * @param  header: pointer to the firmware header
+ *
+ * Hashes the range [header->crc .. end of firmware body] in 256-byte chunks
+ * using the tinycrypt library.
+ *
+ * @param[in]  header  Pointer to the firmware header in flash.
+ * @param[out] digest  32-byte output buffer for the SHA-256 digest.
+ * @retval STAT_OK on success, FAILURE if the tinycrypt context init or update
+ * fails.
  */
 static uint8_t calculate_sha256(const fw_header_t *header,
                                 uint8_t digest[TC_SHA256_DIGEST_SIZE])

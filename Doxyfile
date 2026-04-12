@@ -1,0 +1,150 @@
+# Doxyfile — STM32G4xx OTA bootloader project
+# Run: doxygen Doxyfile  (from the repo root)
+# Output: docs/doxygen/html/index.html
+
+#---------------------------------------------------------------------------
+# Project identity
+#---------------------------------------------------------------------------
+PROJECT_NAME           = "STM32G4xx OTA Bootloader"
+PROJECT_BRIEF          = "Dual-bank ECDSA-signed OTA bootloader for STM32G474RE"
+PROJECT_NUMBER         =
+OUTPUT_DIRECTORY       = docs/doxygen
+
+#---------------------------------------------------------------------------
+# Source input
+#---------------------------------------------------------------------------
+INPUT                  = \
+    shared/Inc               \
+    shared/Src               \
+    nucleo-g4xx-bootloader/Core/Inc  \
+    nucleo-g4xx-bootloader/Core/Src  \
+    nucleo-g4xx-firmware/Core/Inc    \
+    nucleo-g4xx-firmware/Core/Src    \
+    docs/bootloader.md               \
+    docs/modbus_implementation.md
+
+FILE_PATTERNS          = *.c *.h *.md
+RECURSIVE              = NO
+
+# Third-party middleware and generated HAL/CMSIS code — skip entirely
+EXCLUDE                = \
+    shared/Middlewares         \
+    nucleo-g4xx-bootloader/Drivers  \
+    nucleo-g4xx-firmware/Drivers    \
+    nucleo-g4xx-bootloader/build    \
+    nucleo-g4xx-firmware/build
+
+EXCLUDE_PATTERNS       = \
+    */stm32g4xx_hal*    \
+    */stm32g4xx_ll*     \
+    */stm32g4xx_it*     \
+    */stm32g4xx_hal_msp* \
+    */system_stm32*     \
+    */startup_stm32*    \
+    *_template*
+
+EXCLUDE_SYMBOLS        =
+
+#---------------------------------------------------------------------------
+# Extraction settings
+#---------------------------------------------------------------------------
+# EXTRACT_ALL ensures undocumented symbols still appear in the output
+EXTRACT_ALL            = YES
+EXTRACT_STATIC         = YES
+EXTRACT_ANON_NSPACES   = NO
+
+SHOW_INCLUDE_FILES     = YES
+SHOW_USED_FILES        = YES
+SHOW_FILES             = YES
+
+#---------------------------------------------------------------------------
+# Input / preprocessing
+#---------------------------------------------------------------------------
+ENABLE_PREPROCESSING   = YES
+MACRO_EXPANSION        = YES
+EXPAND_ONLY_PREDEF     = NO
+
+# Expose MCU-specific macros so Doxygen can parse code that uses them
+PREDEFINED             = \
+    "__attribute__(x)="  \
+    "__STATIC_INLINE=static inline" \
+    "HAL_MAX_DELAY=0xFFFFFFFFU" \
+    "STAT_OK=0" \
+    "FAILURE=1" \
+    "DEBUG"
+
+#---------------------------------------------------------------------------
+# Output formats
+#---------------------------------------------------------------------------
+GENERATE_HTML          = YES
+HTML_OUTPUT            = html
+HTML_DYNAMIC_SECTIONS  = YES
+GENERATE_TREEVIEW      = YES
+
+GENERATE_LATEX         = NO
+GENERATE_XML           = NO
+GENERATE_MAN           = NO
+
+#---------------------------------------------------------------------------
+# Markdown and mainpage
+#---------------------------------------------------------------------------
+USE_MDFILE_AS_MAINPAGE = docs/bootloader.md
+MARKDOWN_SUPPORT       = YES
+AUTOLINK_SUPPORT       = YES
+
+#---------------------------------------------------------------------------
+# Diagrams (requires Graphviz / dot)
+#---------------------------------------------------------------------------
+HAVE_DOT               = YES
+DOT_NUM_THREADS        = 4
+CALL_GRAPH             = YES
+CALLER_GRAPH           = YES
+INCLUDE_GRAPH          = YES
+INCLUDED_BY_GRAPH      = YES
+DIRECTORY_GRAPH        = YES
+DOT_IMAGE_FORMAT       = svg
+INTERACTIVE_SVG        = YES
+DOT_GRAPH_MAX_NODES    = 80
+MAX_DOT_GRAPH_DEPTH    = 4
+
+#---------------------------------------------------------------------------
+# Cross-references and links
+#---------------------------------------------------------------------------
+REFERENCED_BY_RELATION = YES
+REFERENCES_RELATION    = YES
+REFERENCES_LINK_SOURCE = YES
+SOURCE_BROWSER         = YES
+INLINE_SOURCES         = NO
+STRIP_CODE_COMMENTS    = NO
+
+#---------------------------------------------------------------------------
+# Warnings
+#
+# Residual expected warnings (not actionable):
+#  - "@param None" / "@retval None" patterns in CubeMX-generated main.c init
+#    functions (SystemClock_Config, MX_*_Init, Error_Handler) — auto-generated
+#    by STM32CubeMX and should not be modified.
+#  - Markdown "#heading-anchor" links in the Table of Contents sections of
+#    docs/*.md — GitHub-flavour anchors, not Doxygen \ref targets; content
+#    renders correctly in the HTML output regardless.
+#---------------------------------------------------------------------------
+QUIET                  = NO
+WARNINGS               = YES
+WARN_IF_UNDOCUMENTED   = NO
+WARN_IF_DOC_ERROR      = YES
+WARN_NO_PARAMDOC       = NO
+WARN_LOGFILE           = docs/doxygen/doxygen_warnings.log
+
+#---------------------------------------------------------------------------
+# Appearance
+#---------------------------------------------------------------------------
+SORT_MEMBER_DOCS       = YES
+SORT_BRIEF_DOCS        = YES
+SORT_BY_SCOPE_NAME     = NO
+SHOW_NAMESPACES        = NO
+BRIEF_MEMBER_DESC      = YES
+REPEAT_BRIEF           = YES
+ALWAYS_DETAILED_SEC    = NO
+FULL_PATH_NAMES        = NO
+STRIP_FROM_PATH        = .
+TAB_SIZE               = 4

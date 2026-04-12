@@ -1,7 +1,7 @@
 #ifndef __DEBUG_PRINT_H
 #define __DEBUG_PRINT_H
 
-// #define DEBUG
+#define DEBUG
 
 #ifdef DEBUG
 #include <inttypes.h>

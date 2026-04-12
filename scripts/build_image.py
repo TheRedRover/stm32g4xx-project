@@ -222,7 +222,7 @@ def sign_payload(fw_data, header_body, key_path):
 
     header_body: 64 bytes = header[64:128] (everything except signature field).
 
-    Returns raw r|s bytes (64 bytes) — the format expected by
+    Returns raw r|s bytes (64 bytes) - the format expected by
     micro-ecc uECC_verify(hash, sig, pubkey, curve).
     """
     sk = load_signing_key(key_path)

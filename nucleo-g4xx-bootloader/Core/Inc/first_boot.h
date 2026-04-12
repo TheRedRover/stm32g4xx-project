@@ -13,10 +13,10 @@ extern "C" {
 
 typedef enum
 {
-    FB_STAT_OK = 0,
-    FB_TWIN_BL_LOCKED_INCORRECT,
-    FB_BL_REPLICATION_FAILED,
-    FB_LOCK_FAILED,
+  FB_STAT_OK = 0,              /**< Operation successful */
+  FB_TWIN_BL_LOCKED_INCORRECT, /**< Twin bootloader locked, but incorrect */
+  FB_BL_REPLICATION_FAILED,    /**< Bootloader replication failed */
+  FB_LOCK_FAILED,              /**< Locking the bootloader failed */
 } FB_STATUS;
 
 /**

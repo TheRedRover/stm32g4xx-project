@@ -18,16 +18,11 @@
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
+#include "stm32g4xx_hal_gpio.h"
+#include "workflow.h"
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-#include "bootloader.h"
-#include "constants.h"
-#include "debug_print.h"
-#include "first_boot.h"
-#include "fw_header.h"
-#include "helpers.h"
-#include "memory_map.h"
 
 #include <stdint.h>
 #ifdef DEBUG
@@ -55,6 +50,9 @@
 COM_InitTypeDef   BspCOMInit;
 CRC_HandleTypeDef hcrc;
 
+UART_HandleTypeDef huart1;
+DMA_HandleTypeDef  hdma_usart1_rx;
+
 /* USER CODE BEGIN PV */
 
 /* USER CODE END PV */
@@ -62,17 +60,25 @@ CRC_HandleTypeDef hcrc;
 /* Private function prototypes -----------------------------------------------*/
 void        SystemClock_Config(void);
 static void MX_GPIO_Init(void);
+static void MX_DMA_Init(void);
 static void MX_CRC_Init(void);
+static void MX_USART1_UART_Init(void);
 /* USER CODE BEGIN PFP */
-
-void Error_Handler_Blinking(uint8_t code);
-void Fallback_Loop(void);
 
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-
+static void IDLE_Blinking(void)
+{
+  while (1)
+  {
+    HAL_GPIO_WritePin(GREEN_LED_GPIO_Port, GREEN_LED_Pin, GPIO_PIN_SET);
+    HAL_Delay(2000);
+    HAL_GPIO_WritePin(GREEN_LED_GPIO_Port, GREEN_LED_Pin, GPIO_PIN_RESET);
+    HAL_Delay(2000);
+  }
+}
 /* USER CODE END 0 */
 
 /**
@@ -105,12 +111,13 @@ int main(void)
 
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
+  MX_DMA_Init();
   MX_CRC_Init();
+  MX_USART1_UART_Init();
   /* USER CODE BEGIN 2 */
   /* USER CODE END 2 */
 
-  /* Initialize COM1 port (115200, 8 bits (7-bit data + 1 stop bit), no
-   * parity
+  /* Initialize COM1 port (115200, 8 bits (7-bit data + 1 stop bit), no parity
    */
   BspCOMInit.BaudRate   = 115200;
   BspCOMInit.WordLength = COM_WORDLENGTH_8B;
@@ -122,80 +129,35 @@ int main(void)
     Error_Handler();
   }
 
-  /* Infinite loop */
   /* USER CODE BEGIN WHILE */
-
-  if (FB_RunFirstBootProcess() != STAT_OK)
+  BOOT_STATUS boot_stat = Bootloader_Run();
+  switch (boot_stat)
   {
-    Error_Handler_Blinking(ERROR_FIRST_BOOT);
-  }
+  case BOOT_FATAL_FIRST_BOOT:
+  case BOOT_FATAL_STORAGE:
+  case BOOT_FATAL_BANK_SWITCH:
+  case BOOT_ERROR_UNDEFINED:
+    Error_Handler_Blinking(boot_stat);
+    break;
 
-  uint8_t bank_switch_required = 0;
-
-  fw_header_t *fw1_header = (fw_header_t *) FW_1_HDR_ADDR;
-  fw_header_t *fw2_header = (fw_header_t *) FW_2_HDR_ADDR;
-
-  VALID_BANK valid_bank = Boot_ChooseBankToBoot(fw1_header, fw2_header);
-  if (valid_bank == NONE)
-  {
-    DBG_PRINT("No valid firmware found in either slot.\r\n");
-    Fallback_Loop();
-  }
-
-  bank_switch_required = (valid_bank == SLOT_2);
-
-  if (bank_switch_required)
-  {
-    if (Boot_ValidateBLTwin() != STAT_OK)
-    {
-      bank_switch_required = 0;
-      // Cannot perform update without a valid bootloader twin
-      // TODO: implement notification mechanism to inform the user about the
-      // invalid bootloader twin
-      DBG_PRINT("Bootloader twin is invalid. Cannot perform update.\r\n");
-      Error_Handler_Blinking(ERROR_BANK_SWITCH);
-    }
-  }
-
-  if (bank_switch_required)
-  {
-#ifdef DEBUG
-    DBG_PRINT("Current active bank: [%08X]\r\n", GetActiveBank());
-    DBG_PRINT("Bank switch required. Processing...\r\n");
-#endif
-    if (Boot_ToggleBank() != HAL_OK)
-    {
-      Error_Handler_Blinking(ERROR_BANK_SWITCH);
-    }
-    DBG_PRINT("The valid firmware in [%08X] is ready to run.\r\n", FW_1_ADDR);
-  }
-
-  // We should run app only from the first bank, so we can be sure the second
-  // bank is not accidentally executed without a proper bank switch
-  if (valid_bank == SLOT_1)
-  {
-    DBG_PRINT("Booting from [%08X] bank...\r\n", GetActiveBank());
-    Boot_JumpToApplication(FW_1_ADDR);
-  }
-  else
-  {
-    // This should never happen, but if it does, we can choose to jump to the
-    // valid firmware without switching banks, or enter the fallback loop. Here
-    // we choose to enter the fallback loop to avoid potential issues with an
-    // invalid bootloader twin.
-    Fallback_Loop();
+  case BOOT_SUCCESS:
+    /* Should never reach here - if Bootloader_Run returns SUCCESS, it means
+     * the bootloader completed successfully
+     */
+  case BOOT_NO_VALID_FIRMWARE:
+  default:
+    Fallback_Loop(IDLE_Blinking); // Enter fallback loop for recoverable errors
+    break;
   }
 
   while (1)
   {
-
     /* USER CODE END WHILE */
-
     /* USER CODE BEGIN 3 */
 
-    // If we reach this point, it means the bootloader has encountered an
+    // Should never reach here - if Bootloader_Run returns, it means a fatal
     // error
-    Fallback_Loop();
+    Fallback_Loop(IDLE_Blinking);
   }
   /* USER CODE END 3 */
 }
@@ -277,6 +239,71 @@ static void MX_CRC_Init(void)
 }
 
 /**
+ * @brief USART1 Initialization Function
+ * @param None
+ * @retval None
+ */
+static void MX_USART1_UART_Init(void)
+{
+
+  /* USER CODE BEGIN USART1_Init 0 */
+
+  /* USER CODE END USART1_Init 0 */
+
+  /* USER CODE BEGIN USART1_Init 1 */
+
+  /* USER CODE END USART1_Init 1 */
+  huart1.Instance                    = USART1;
+  huart1.Init.BaudRate               = 19200;
+  huart1.Init.WordLength             = UART_WORDLENGTH_9B;
+  huart1.Init.StopBits               = UART_STOPBITS_1;
+  huart1.Init.Parity                 = UART_PARITY_EVEN;
+  huart1.Init.Mode                   = UART_MODE_TX_RX;
+  huart1.Init.HwFlowCtl              = UART_HWCONTROL_NONE;
+  huart1.Init.OverSampling           = UART_OVERSAMPLING_16;
+  huart1.Init.OneBitSampling         = UART_ONE_BIT_SAMPLE_DISABLE;
+  huart1.Init.ClockPrescaler         = UART_PRESCALER_DIV1;
+  huart1.AdvancedInit.AdvFeatureInit = UART_ADVFEATURE_NO_INIT;
+  if (HAL_RS485Ex_Init(&huart1, UART_DE_POLARITY_HIGH, 0, 0) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  if (HAL_UARTEx_SetTxFifoThreshold(&huart1, UART_TXFIFO_THRESHOLD_1_8) !=
+      HAL_OK)
+  {
+    Error_Handler();
+  }
+  if (HAL_UARTEx_SetRxFifoThreshold(&huart1, UART_RXFIFO_THRESHOLD_1_8) !=
+      HAL_OK)
+  {
+    Error_Handler();
+  }
+  if (HAL_UARTEx_DisableFifoMode(&huart1) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  /* USER CODE BEGIN USART1_Init 2 */
+
+  /* USER CODE END USART1_Init 2 */
+}
+
+/**
+ * Enable DMA controller clock
+ */
+static void MX_DMA_Init(void)
+{
+
+  /* DMA controller clock enable */
+  __HAL_RCC_DMAMUX1_CLK_ENABLE();
+  __HAL_RCC_DMA1_CLK_ENABLE();
+
+  /* DMA interrupt init */
+  /* DMA1_Channel1_IRQn interrupt configuration */
+  HAL_NVIC_SetPriority(DMA1_Channel1_IRQn, 0, 0);
+  HAL_NVIC_EnableIRQ(DMA1_Channel1_IRQn);
+}
+
+/**
  * @brief GPIO Initialization Function
  * @param None
  * @retval None
@@ -305,7 +332,6 @@ static void MX_GPIO_Init(void)
   HAL_GPIO_Init(GREEN_LED_GPIO_Port, &GPIO_InitStruct);
 
   /* USER CODE BEGIN MX_GPIO_Init_2 */
-
   /* USER CODE END MX_GPIO_Init_2 */
 }
 
@@ -318,13 +344,14 @@ int _write(int file, char *ptr, int len)
 }
 #endif
 
-void Error_Handler_Blinking(uint8_t code)
+void Error_Handler_Blinking(BOOT_STATUS code)
 {
   switch (code)
   {
-  // Hang in the error loop waiting for reset, and blink the LED with
-  // different patterns based on the error code
-  case ERROR_FIRST_BOOT: {
+  /* Hang in the error loop waiting for reset, and blink the LED with
+   * different patterns based on the error code
+   */
+  case BOOT_FATAL_FIRST_BOOT: {
     __disable_irq();
     while (1)
     {
@@ -344,7 +371,7 @@ void Error_Handler_Blinking(uint8_t code)
 
     break;
   }
-  case ERROR_INIT_FAILURE:
+  case BOOT_FATAL_INIT_FAILURE:
   default: {
     __disable_irq();
     while (1)
@@ -366,24 +393,6 @@ void Error_Handler_Blinking(uint8_t code)
   }
 }
 
-void Fallback_Loop(void)
-{
-#ifdef DEBUG
-  printf("Entering fallback loop. No valid firmware to boot.\r\n");
-#endif
-  while (1)
-  {
-    // In this loop, the bootloader is running but no valid firmware was
-    // found. We can implement a simple blinking pattern to indicate this
-    // state, and wait for a firmware update to be triggered (e.g., via UART
-    // command or external pin).
-    HAL_GPIO_WritePin(GREEN_LED_GPIO_Port, GREEN_LED_Pin, GPIO_PIN_SET);
-    HAL_Delay(2000);
-    HAL_GPIO_WritePin(GREEN_LED_GPIO_Port, GREEN_LED_Pin, GPIO_PIN_RESET);
-    HAL_Delay(2000);
-  }
-}
-
 /* USER CODE END 4 */
 
 /**
@@ -393,7 +402,7 @@ void Fallback_Loop(void)
 void Error_Handler(void)
 {
   /* USER CODE BEGIN Error_Handler_Debug */
-  Error_Handler_Blinking(ERROR_INIT_FAILURE);
+  Error_Handler_Blinking(BOOT_FATAL_INIT_FAILURE);
   /* USER CODE END Error_Handler_Debug */
 }
 #ifdef USE_FULL_ASSERT

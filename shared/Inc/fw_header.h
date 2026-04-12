@@ -6,11 +6,9 @@ extern "C" {
 #endif
 
 #include "memory_map.h"
-
 #include <assert.h>
 #include <stdint.h>
 #include <stdio.h>
-#include "memory_map.h"
 
 #define FW_MAGIC_NUMBER 0x47344657
 /* Defines for packing/unpacking */
@@ -20,22 +18,25 @@ extern "C" {
 #define VER_BYTE_MASK 0xFF
 
 /* Packing macro: converts 1, 4, 12 -> 0x0104000C */
-#define PACK_VERSION(maj, min, patch)                                                              \
-  (((uint32_t) (maj) << VER_MAJOR_SHIFT) | ((uint32_t) (min) << VER_MINOR_SHIFT) |                 \
+#define PACK_VERSION(maj, min, patch)                                          \
+  (((uint32_t) (maj) << VER_MAJOR_SHIFT) |                                     \
+   ((uint32_t) (min) << VER_MINOR_SHIFT) |                                     \
    ((uint32_t) (patch) & VER_PATCH_MASK))
 
-typedef struct __attribute__((packed)) {
-    uint8_t signature[64];
-    uint32_t crc;
-    uint32_t magic_number;
-    uint32_t fw_size;
-    uint32_t version;
-    uint32_t timestamp;
-    char git_hash[8];
-    char reserved[36]; // Reserved for future use
+typedef struct __attribute__((packed))
+{
+  uint8_t  signature[64];
+  uint32_t crc;
+  uint32_t magic_number;
+  uint32_t fw_size;
+  uint32_t version;
+  uint32_t timestamp;
+  char     git_hash[8];
+  char     reserved[36]; // Reserved for future use
 } fw_header_t;
 
-_Static_assert(sizeof(fw_header_t) == FW_HDR_SIZE, "Header size must be exactly 128 bytes");
+_Static_assert(sizeof(fw_header_t) == FW_HDR_SIZE,
+               "Header size must be exactly 128 bytes");
 
 /**
  * @brief Locates the firmware header in Flash memory.

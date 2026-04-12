@@ -34,7 +34,7 @@ extern "C" {
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-
+#include "workflow.h"
 /* USER CODE END Includes */
 
 /* Exported types ------------------------------------------------------------*/
@@ -49,16 +49,6 @@ extern "C" {
  * These codes can be used to indicate specific failure points during the boot
  * process.
  */
-enum BLINKINS {
-  BOOTLOADER_FALLBACK =
-      1, // Reserved as standard "1 blink" for fallback state where the
-         // bootloader is running but no valid firmware was found
-  ERROR_INIT_FAILURE, // Indicates a failure during initialization (e.g., CRC
-                      // init failure)
-  ERROR_FIRST_BOOT,   // Indicates a failure during the first boot process
-  // Add more error codes as needed
-  ERROR_BANK_SWITCH,
-};
 
 /* USER CODE END EC */
 
@@ -71,7 +61,7 @@ enum BLINKINS {
 void Error_Handler(void);
 
 /* USER CODE BEGIN EFP */
-
+void Error_Handler_Blinking(BOOT_STATUS code);
 /* USER CODE END EFP */
 
 /* Private defines -----------------------------------------------------------*/
@@ -85,6 +75,12 @@ void Error_Handler(void);
 #define RCC_OSC_OUT_GPIO_Port GPIOF
 #define GREEN_LED_Pin GPIO_PIN_5
 #define GREEN_LED_GPIO_Port GPIOA
+#define MODBUS_TX_Pin GPIO_PIN_9
+#define MODBUS_TX_GPIO_Port GPIOA
+#define MODBUS_RX_Pin GPIO_PIN_10
+#define MODBUS_RX_GPIO_Port GPIOA
+#define MODBUS_DE_Pin GPIO_PIN_12
+#define MODBUS_DE_GPIO_Port GPIOA
 #define T_SWDIO_Pin GPIO_PIN_13
 #define T_SWDIO_GPIO_Port GPIOA
 #define T_SWCLK_Pin GPIO_PIN_14

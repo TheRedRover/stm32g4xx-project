@@ -22,6 +22,9 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "fw_header.h"
+#include "image_storage.h"
+#include "modbus_app.h"
+#include "ssd1306.h"
 #include <stdio.h>
 /* USER CODE END Includes */
 
@@ -42,7 +45,10 @@
 
 /* Private variables ---------------------------------------------------------*/
 
-COM_InitTypeDef BspCOMInit;
+COM_InitTypeDef   BspCOMInit;
+I2C_HandleTypeDef hi2c2;
+
+UART_HandleTypeDef huart1;
 
 /* USER CODE BEGIN PV */
 
@@ -51,6 +57,8 @@ COM_InitTypeDef BspCOMInit;
 /* Private function prototypes -----------------------------------------------*/
 void        SystemClock_Config(void);
 static void MX_GPIO_Init(void);
+static void MX_USART1_UART_Init(void);
+static void MX_I2C2_Init(void);
 /* USER CODE BEGIN PFP */
 
 /* USER CODE END PFP */
@@ -90,8 +98,20 @@ int main(void)
 
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
+  MX_USART1_UART_Init();
+  MX_I2C2_Init();
   /* USER CODE BEGIN 2 */
-
+  ModbusApp_Init();
+  SSD1306_Init(&hi2c2);
+  /* If a saved display image exists in flash, show it on boot */
+  {
+    uint8_t saved_fb[IMAGE_FB_SIZE];
+    if (ImageStorage_Load(saved_fb))
+    {
+      SSD1306_WriteFramebuffer(0U, saved_fb, IMAGE_FB_SIZE);
+      SSD1306_Refresh();
+    }
+  }
   /* USER CODE END 2 */
 
   /* Initialize COM1 port (115200, 8 bits (7-bit data + 1 stop bit), no parity
@@ -111,11 +131,46 @@ int main(void)
   const fw_header_t *pHeader = Header_GetCurrentFwHeader();
   Header_PrintMetadata(pHeader);
 
+  uint32_t last_display_tick = 0U;
   while (1)
   {
+    /* Poll Modbus - returns within ~2 ms when no frame is present */
+    ModbusApp_Poll();
 
-    printf("Hello World!\r\n");
-    HAL_Delay(1000);
+    /* Refresh OLED display every 500 ms (skip when PC is drawing directly) */
+    if (!ModbusApp_IsRawDisplayMode() &&
+        HAL_GetTick() - last_display_tick >= 500U)
+    {
+      app_data_t d;
+      ModbusApp_GetData(&d);
+
+      char buf[22];
+      SSD1306_Clear();
+
+      SSD1306_SetCursor(0, 0);
+      snprintf(buf,
+               sizeof(buf),
+               "FW  v%u.%u.%u",
+               (unsigned) d.fw_major,
+               (unsigned) d.fw_minor,
+               (unsigned) d.fw_patch);
+      SSD1306_WriteString(buf);
+
+      SSD1306_SetCursor(0, 1);
+      snprintf(buf, sizeof(buf), "Up  %lu s", (unsigned long) d.uptime_s);
+      SSD1306_WriteString(buf);
+
+      SSD1306_SetCursor(0, 2);
+      snprintf(buf, sizeof(buf), "LED %s", d.led_on ? "ON " : "OFF");
+      SSD1306_WriteString(buf);
+
+      SSD1306_SetCursor(0, 3);
+      snprintf(buf, sizeof(buf), "Adr 0x%02X", (unsigned) d.modbus_addr);
+      SSD1306_WriteString(buf);
+
+      SSD1306_Refresh();
+      last_display_tick = HAL_GetTick();
+    }
 
     /* USER CODE END WHILE */
 
@@ -168,6 +223,102 @@ void SystemClock_Config(void)
   {
     Error_Handler();
   }
+}
+
+/**
+ * @brief I2C2 Initialization Function
+ * @param None
+ * @retval None
+ */
+static void MX_I2C2_Init(void)
+{
+
+  /* USER CODE BEGIN I2C2_Init 0 */
+
+  /* USER CODE END I2C2_Init 0 */
+
+  /* USER CODE BEGIN I2C2_Init 1 */
+
+  /* USER CODE END I2C2_Init 1 */
+  hi2c2.Instance              = I2C2;
+  hi2c2.Init.Timing           = 0x40B285C2;
+  hi2c2.Init.OwnAddress1      = 0;
+  hi2c2.Init.AddressingMode   = I2C_ADDRESSINGMODE_7BIT;
+  hi2c2.Init.DualAddressMode  = I2C_DUALADDRESS_DISABLE;
+  hi2c2.Init.OwnAddress2      = 0;
+  hi2c2.Init.OwnAddress2Masks = I2C_OA2_NOMASK;
+  hi2c2.Init.GeneralCallMode  = I2C_GENERALCALL_DISABLE;
+  hi2c2.Init.NoStretchMode    = I2C_NOSTRETCH_DISABLE;
+  if (HAL_I2C_Init(&hi2c2) != HAL_OK)
+  {
+    Error_Handler();
+  }
+
+  /** Configure Analogue filter
+   */
+  if (HAL_I2CEx_ConfigAnalogFilter(&hi2c2, I2C_ANALOGFILTER_ENABLE) != HAL_OK)
+  {
+    Error_Handler();
+  }
+
+  /** Configure Digital filter
+   */
+  if (HAL_I2CEx_ConfigDigitalFilter(&hi2c2, 0) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  /* USER CODE BEGIN I2C2_Init 2 */
+
+  /* USER CODE END I2C2_Init 2 */
+}
+
+/**
+ * @brief USART1 Initialization Function
+ * @param None
+ * @retval None
+ */
+static void MX_USART1_UART_Init(void)
+{
+
+  /* USER CODE BEGIN USART1_Init 0 */
+
+  /* USER CODE END USART1_Init 0 */
+
+  /* USER CODE BEGIN USART1_Init 1 */
+
+  /* USER CODE END USART1_Init 1 */
+  huart1.Instance                    = USART1;
+  huart1.Init.BaudRate               = 19200;
+  huart1.Init.WordLength             = UART_WORDLENGTH_9B;
+  huart1.Init.StopBits               = UART_STOPBITS_1;
+  huart1.Init.Parity                 = UART_PARITY_EVEN;
+  huart1.Init.Mode                   = UART_MODE_TX_RX;
+  huart1.Init.HwFlowCtl              = UART_HWCONTROL_NONE;
+  huart1.Init.OverSampling           = UART_OVERSAMPLING_16;
+  huart1.Init.OneBitSampling         = UART_ONE_BIT_SAMPLE_DISABLE;
+  huart1.Init.ClockPrescaler         = UART_PRESCALER_DIV1;
+  huart1.AdvancedInit.AdvFeatureInit = UART_ADVFEATURE_NO_INIT;
+  if (HAL_RS485Ex_Init(&huart1, UART_DE_POLARITY_HIGH, 0, 0) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  if (HAL_UARTEx_SetTxFifoThreshold(&huart1, UART_TXFIFO_THRESHOLD_1_8) !=
+      HAL_OK)
+  {
+    Error_Handler();
+  }
+  if (HAL_UARTEx_SetRxFifoThreshold(&huart1, UART_RXFIFO_THRESHOLD_1_8) !=
+      HAL_OK)
+  {
+    Error_Handler();
+  }
+  if (HAL_UARTEx_DisableFifoMode(&huart1) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  /* USER CODE BEGIN USART1_Init 2 */
+
+  /* USER CODE END USART1_Init 2 */
 }
 
 /**

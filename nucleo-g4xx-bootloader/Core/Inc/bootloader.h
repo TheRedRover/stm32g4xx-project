@@ -14,22 +14,28 @@ extern "C" {
 
 typedef struct
 {
-    uint32_t stack_pointer; // Address + 0
-    uint32_t reset_handler; // Address + 4
-    uint32_t nmi_handler;   // Address + 8
+  uint32_t stack_pointer; /**< Address + 0 */
+  uint32_t reset_handler; /**< Address + 4 */
+  uint32_t nmi_handler;   /**< Address + 8 */
 } vector_table_t;
 
 typedef enum
 {
-    NONE   = 0,
-    SLOT_1 = 1,
-    SLOT_2 = 2,
+  NONE   = 0, /**< No valid bank */
+  SLOT_1 = 1, /**< Slot 1 */
+  SLOT_2 = 2, /**< Slot 2 */
 } VALID_BANK;
 
 /**
  * @brief  Jumps to the application code located at the specified address.
- * @param[in]  app_start_addr: The starting address of the firmware code.
- * @retval None
+ *
+ * Validates the vector table at @p app_start_addr (stack pointer and reset
+ * handler must be in SRAM / flash ranges), deinits all HAL peripherals, clears
+ * NVIC, sets VTOR, and performs the naked branch to the application entry
+ * point. Does nothing and returns if the vector table sanity check fails.
+ *
+ * @param[in]  app_start_addr  Starting address of the firmware (vector table
+ * base).
  */
 void Boot_JumpToApplication(uint32_t app_start_addr);
 
@@ -51,9 +57,9 @@ uint8_t Boot_CheckFwSize(const fw_header_t *header);
  * @brief  Compares the versions of two firmware headers.
  * @param[in]  header1: Pointer to the first firmware header structure.
  * @param[in]  header2: Pointer to the second firmware header structure.
- * @retval -1 if the version in header1 is older than header2
+ * @retval -1 if the version in header1 is older (less) than header2
  * @retval 0 if the versions are the same
- * @retval 1 if the version in header1 is newer than header2
+ * @retval 1 if the version in header1 is newer (greater) than header2
  */
 int8_t Boot_CmpVersions(const fw_header_t *header1, const fw_header_t *header2);
 
@@ -66,23 +72,30 @@ int8_t Boot_CmpVersions(const fw_header_t *header1, const fw_header_t *header2);
 uint8_t Boot_ValidateFwCRC(const fw_header_t *header);
 
 /**
- * @brief  Validates the firmware signature using the header information and the
- * firmware data.
- * @param[in]  header: Pointer to the firmware header structure.
- * @param[in]  slot_addr: The starting address of the firmware slot to validate.
- * @retval STAT_OK if the firmware signature is valid, non-zero otherwise.
+ * @brief  Validates the ECDSA P-256 signature of the firmware image.
+ *
+ * Computes SHA-256 over the range [@p header->crc .. end of firmware body] and
+ * verifies it against the 64-byte raw r||s signature stored in
+ * @p header->signature using micro-ecc with the embedded public key.
+ *
+ * @param[in]  header  Pointer to the firmware header in flash.
+ * @retval STAT_OK if the signature is valid, non-zero otherwise.
  */
 uint8_t Boot_ValidateSignature(const fw_header_t *header);
 
 /**
- * @brief  Validates the header and firmware data
-
- *         The function performs the following checks:
- *         - Validates the CRC of the firmware data.
- *         - Validates the firmware signature.
- * @param[in]  header: Pointer to the firmware header structure.
- validate.
- * @retval STAT_OK if the firmware slot is valid, non-zero otherwise.
+ * @brief  Runs the full firmware slot validation chain.
+ *
+ * Checks in order:
+ *   1. Magic number (@ref Boot_CheckMN)
+ *   2. Firmware size bounds (@ref Boot_CheckFwSize)
+ *   3. CRC-32/ISO-HDLC integrity (@ref Boot_ValidateFwCRC)
+ *   4. ECDSA P-256 signature (@ref Boot_ValidateSignature)
+ *
+ * Returns immediately on the first failure without running subsequent checks.
+ *
+ * @param[in]  header  Pointer to the firmware header in flash.
+ * @retval STAT_OK if all checks pass, non-zero otherwise.
  */
 uint8_t Boot_ValidateSlot(const fw_header_t *header);
 
