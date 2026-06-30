@@ -49,6 +49,8 @@ target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
 target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     Core/Src/modbus_app.c
     Drivers/SSD1306/ssd1306.c
+    Drivers/AHT20/aht20.c
+    Drivers/BMP280/bmp280.c
     ${SHARED_LIBS_ABS}/Src/fw_header.c
     ${SHARED_LIBS_ABS}/Src/helpers.c
     ${SHARED_LIBS_ABS}/Src/image_storage.c
@@ -61,6 +63,8 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     Core/Inc
     Drivers/SSD1306
+    Drivers/AHT20
+    Drivers/BMP280
     ${SHARED_LIBS_ABS}/Inc
     # Add user defined include paths
 )

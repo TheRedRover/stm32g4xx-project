@@ -16,8 +16,8 @@
  *  0x003 | UPTIME_HI      |  R  | uptime in seconds, upper 16 bits
  *  0x004 | UPTIME_LO      |  R  | uptime in seconds, lower 16 bits
  *  0x005 | LED_CTRL       | RW  | bit 0: 1 = LED on (PA5), 0 = off
- *  0x006 | BOOT_CNT_HI    |  R  | always 0 (boot count no longer tracked)
- *  0x007 | BOOT_CNT_LO    |  R  | always 0 (boot count no longer tracked)
+ *  0x006 | TEMPERATURE    |  R  | temperature in 0.1 °C units, signed (e.g. 235 = 23.5 °C)
+ *  0x007 | HUMIDITY       |  R  | relative humidity in 0.1 % units (e.g. 456 = 45.6 %)
  *  0x008 | MODBUS_ADDR    | RW  | current slave address (1-247); write persists
  *  0x009 | OTA_TRIGGER    |  W  | write 0xBEEF to set OTA trigger in storage;
  *                               | bootloader will enter OTA mode on next boot
@@ -28,6 +28,7 @@
  *                               | write 0x5A5A: save current framebuffer to
  * flash | write 0xA5A5: load saved image from flash | write 0x0000: erase saved
  * image 0x00E | RESET_CTRL     |  W  | write 0xDEAD to request software reset
+ *  0x00F | PRESSURE       |  R  | pressure in 0.1 hPa (e.g. 10132 = 1013.2 hPa)
  *  0x010 | DISP_DATA[0]   | RW  | 512 regs = 1024 bytes framebuffer
  * (read=current 0x20F | DISP_DATA[511] |     | display content; write triggers
  * display update)
@@ -57,8 +58,8 @@ extern "C" {
 #define APP_REG_UPTIME_HI 0x0003U
 #define APP_REG_UPTIME_LO 0x0004U
 #define APP_REG_LED_CTRL 0x0005U
-#define APP_REG_BOOT_CNT_HI 0x0006U
-#define APP_REG_BOOT_CNT_LO 0x0007U
+#define APP_REG_TEMPERATURE 0x0006U /**< R: temperature in 0.1 °C, signed (AHT20) */
+#define APP_REG_HUMIDITY    0x0007U /**< R: humidity in 0.1 %, unsigned (AHT20)   */
 #define APP_REG_MODBUS_ADDR 0x0008U
 #define APP_REG_OTA_TRIGGER 0x0009U
 
@@ -71,7 +72,7 @@ extern "C" {
 #define APP_REG_IMG_CTRL 0x000DU /**< RW: save/load/erase image in flash    */
 #define APP_REG_RESET_CTRL                                                     \
   0x000EU /**< W:  write magic word to reset MCU      */
-/* 0x000F reserved */
+#define APP_REG_PRESSURE    0x000FU /**< R: pressure in 0.1 hPa, unsigned (BMP280) */
 
 /* Full 1024-byte framebuffer window (readable and writable) */
 #define APP_REG_DISP_DATA_BASE 0x0010U /**< RW: 512 regs = 1024 bytes */
@@ -88,8 +89,8 @@ extern "C" {
 #define APP_IMG_CTRL_LOAD 0xA5A5U  /**< Load saved image from flash          */
 #define APP_IMG_CTRL_ERASE 0x0000U /**< Erase saved image */
 
-/** Total number of named holding registers (0x0000–0x000E). */
-#define APP_REG_COUNT 15U
+/** Total number of named holding registers (0x0000–0x000F). */
+#define APP_REG_COUNT 16U
 
 /* ── Snapshot struct (for display / diagnostic use) ─────────────────────── */
 
@@ -101,6 +102,9 @@ typedef struct
   uint32_t uptime_s;
   uint8_t  led_on;
   uint8_t  modbus_addr;
+  int16_t  temperature_d10; /**< temperature in 0.1 °C, signed (AHT20) */
+  uint16_t humidity_d10;    /**< humidity in 0.1 %, unsigned (AHT20)   */
+  uint16_t pressure_d10;    /**< pressure in 0.1 hPa, unsigned (BMP280) */
 } app_data_t;
 
 /* ── Public API ──────────────────────────────────────────────────────────── */
@@ -135,6 +139,15 @@ void ModbusApp_GetData(app_data_t *out);
  * while this returns true.
  */
 uint8_t ModbusApp_IsRawDisplayMode(void);
+
+/**
+ * Update sensor readings in the Modbus register bank.
+ * Call from the main loop after each successful sensor read.
+ * @param temp_d10      temperature in 0.1 °C, signed  (AHT20)
+ * @param hum_d10       humidity in 0.1 %, unsigned     (AHT20)
+ * @param pressure_d10  pressure in 0.1 hPa, unsigned   (BMP280)
+ */
+void ModbusApp_SetSensorData(int16_t temp_d10, uint16_t hum_d10, uint16_t pressure_d10);
 
 #ifdef __cplusplus
 }

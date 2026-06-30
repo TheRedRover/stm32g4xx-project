@@ -71,8 +71,8 @@ FC03 read / FC16 write where marked RW or W:
 | 0x0003  | UPTIME_HI      |  R  | Uptime in seconds, upper 16 bits                       |
 | 0x0004  | UPTIME_LO      |  R  | Uptime in seconds, lower 16 bits                       |
 | 0x0005  | LED_CTRL       | RW  | Bit 0: 1 = LED on (PA5), 0 = off                      |
-| 0x0006  | BOOT_CNT_HI    |  R  | Total successful boot count, upper 16 bits             |
-| 0x0007  | BOOT_CNT_LO    |  R  | Total successful boot count, lower 16 bits             |
+| 0x0006  | TEMPERATURE    | RW  | Temperature in 0.1 °C units, signed (e.g. 235 = 23.5 °C) |
+| 0x0007  | HUMIDITY       | RW  | Relative humidity in 0.1 % units (e.g. 456 = 45.6 %) |
 | 0x0008  | MODBUS_ADDR    | RW  | Slave address (1–247); write persists to flash storage |
 | 0x0009  | OTA_TRIGGER    |  W  | Write 0xBEEF -> bootloader enters OTA on next boot      |
 | 0x000E  | RESET_CTRL     |  W  | Write 0xDEAD -> firmware performs a software reset      |
@@ -135,6 +135,41 @@ firmware.
 
 If no valid firmware exists the bootloader enters `Fallback_Loop`, which waits
 **indefinitely** for an OTA image over Modbus.
+
+## Hardware connections
+
+### RS-485 / Modbus transceiver
+
+Connect a half-duplex RS-485 transceiver (e.g. MAX485, SP3485) to the following
+Nucleo pins:
+
+| Nucleo pin | Signal  | Transceiver pin |
+|------------|---------|-----------------|
+| PA9        | TX      | DI              |
+| PA10       | RX      | RO              |
+| PA12       | DE / RE | DE + RE (tied)  |
+| GND        | GND     | GND             |
+| 3V3        | VCC     | VCC             |
+
+A and B lines of the transceiver connect to the RS-485 bus.
+
+### SSD1306 OLED display (128×64, I2C)
+
+| Nucleo pin | I2C2 signal | OLED pin |
+|------------|-------------|----------|
+| PC4        | SCL         | SCK/SCL  |
+| PA8        | SDA         | SDA      |
+| 3V3        | —           | VCC      |
+| GND        | —           | GND      |
+
+The display address defaults to `0x3C` (SA0 low). Both lines need 4.7 kΩ
+pull-up resistors to 3.3 V if not already present on the display module.
+
+### On-board LED
+
+| Nucleo pin | Function                              |
+|------------|---------------------------------------|
+| PA5        | User LED (Modbus register `LED_CTRL`) |
 
 ## Prerequisites
 

@@ -52,6 +52,13 @@ void SSD1306_WriteChar(char c);
 /** Write a NUL-terminated string at the current cursor position. */
 void SSD1306_WriteString(const char *str);
 
+/**
+ * Write a NUL-terminated string at 2× scale (10×16 px per character).
+ * Each character occupies two consecutive pages, so cursor row must be
+ * 0, 2, 4, or 6.  Fits ~10 characters per row.
+ */
+void SSD1306_WriteStringLarge(const char *str);
+
 /** Push the framebuffer to the display via I2C. */
 void SSD1306_Refresh(void);
 

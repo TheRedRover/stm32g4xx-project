@@ -25,6 +25,8 @@
 #include "image_storage.h"
 #include "modbus_app.h"
 #include "ssd1306.h"
+#include "aht20.h"
+#include "bmp280.h"
 #include <stdio.h>
 /* USER CODE END Includes */
 
@@ -51,7 +53,7 @@ I2C_HandleTypeDef hi2c2;
 UART_HandleTypeDef huart1;
 
 /* USER CODE BEGIN PV */
-
+static bmp280_t s_bmp280;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -103,6 +105,8 @@ int main(void)
   /* USER CODE BEGIN 2 */
   ModbusApp_Init();
   SSD1306_Init(&hi2c2);
+  AHT20_Init(&hi2c2);
+  BMP280_Init(&s_bmp280, &hi2c2, 0x77U);
   /* If a saved display image exists in flash, show it on boot */
   {
     uint8_t saved_fb[IMAGE_FB_SIZE];
@@ -132,10 +136,41 @@ int main(void)
   Header_PrintMetadata(pHeader);
 
   uint32_t last_display_tick = 0U;
+  uint32_t sensor_trigger_tick = 0U;
+  uint32_t aht20_read_tick = 0U;
+  uint8_t  aht20_pending = 0U;
+
   while (1)
   {
     /* Poll Modbus - returns within ~2 ms when no frame is present */
     ModbusApp_Poll();
+
+    /* Trigger AHT20 measurement every 2 s */
+    if (HAL_GetTick() - sensor_trigger_tick >= 2000U)
+    {
+      if (AHT20_TriggerMeasurement(&hi2c2) == 0)
+      {
+        aht20_read_tick = HAL_GetTick();
+        aht20_pending   = 1U;
+      }
+      sensor_trigger_tick = HAL_GetTick();
+    }
+
+    /* Read AHT20 result 100 ms after trigger, then read BMP280 */
+    if (aht20_pending && HAL_GetTick() - aht20_read_tick >= 100U)
+    {
+      aht20_pending = 0U;
+
+      int16_t  temp_d10 = 0;
+      uint16_t hum_d10  = 0U;
+      uint32_t pres_pa  = 0U;
+
+      AHT20_Read(&hi2c2, &temp_d10, &hum_d10);
+      BMP280_Read(&s_bmp280, &hi2c2, &pres_pa);
+
+      /* pressure in 0.1 hPa: Pa / 10 */
+      ModbusApp_SetSensorData(temp_d10, hum_d10, (uint16_t)(pres_pa / 10U));
+    }
 
     /* Refresh OLED display every 500 ms (skip when PC is drawing directly) */
     if (!ModbusApp_IsRawDisplayMode() &&
@@ -144,29 +179,36 @@ int main(void)
       app_data_t d;
       ModbusApp_GetData(&d);
 
-      char buf[22];
+      char buf[16];
       SSD1306_Clear();
 
-      SSD1306_SetCursor(0, 0);
-      snprintf(buf,
-               sizeof(buf),
-               "FW  v%u.%u.%u",
-               (unsigned) d.fw_major,
-               (unsigned) d.fw_minor,
-               (unsigned) d.fw_patch);
-      SSD1306_WriteString(buf);
+      int t_int  = (int) d.temperature_d10 / 10;
+      int t_frac = (int) d.temperature_d10 % 10;
+      if (t_frac < 0) { t_frac = -t_frac; }
 
-      SSD1306_SetCursor(0, 1);
-      snprintf(buf, sizeof(buf), "Up  %lu s", (unsigned long) d.uptime_s);
-      SSD1306_WriteString(buf);
+      /* Large font: ~10 chars per row, rows at pages 0/2/4/6 */
+      SSD1306_SetCursor(0, 0);
+      snprintf(buf, sizeof(buf), "T:%d.%uC", t_int, (unsigned) t_frac);
+      SSD1306_WriteStringLarge(buf);
 
       SSD1306_SetCursor(0, 2);
-      snprintf(buf, sizeof(buf), "LED %s", d.led_on ? "ON " : "OFF");
-      SSD1306_WriteString(buf);
+      snprintf(buf,
+               sizeof(buf),
+               "H:%u.%u%%",
+               (unsigned) d.humidity_d10 / 10U,
+               (unsigned) d.humidity_d10 % 10U);
+      SSD1306_WriteStringLarge(buf);
 
-      SSD1306_SetCursor(0, 3);
-      snprintf(buf, sizeof(buf), "Adr 0x%02X", (unsigned) d.modbus_addr);
-      SSD1306_WriteString(buf);
+      SSD1306_SetCursor(0, 4);
+      snprintf(buf,
+               sizeof(buf),
+               "P:%uhPa",
+               (unsigned) d.pressure_d10 / 10U);
+      SSD1306_WriteStringLarge(buf);
+
+      SSD1306_SetCursor(0, 6);
+      snprintf(buf, sizeof(buf), "Adr:0x%02X", (unsigned) d.modbus_addr);
+      SSD1306_WriteStringLarge(buf);
 
       SSD1306_Refresh();
       last_display_tick = HAL_GetTick();

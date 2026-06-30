@@ -126,6 +126,16 @@ static I2C_HandleTypeDef *s_hi2c;
 static uint8_t            s_buf[BUFSIZE];
 static uint16_t           s_cursor; /* byte offset into s_buf */
 
+/* Lookup table: expand a 4-bit nibble to 8 bits by doubling each bit.
+ * Index bit b set → output bits 2b and 2b+1 both set.
+ * Used to scale the 5×8 font to 10×16. */
+static const uint8_t s_expand4[16] = {
+    0x00U, 0x03U, 0x0CU, 0x0FU,
+    0x30U, 0x33U, 0x3CU, 0x3FU,
+    0xC0U, 0xC3U, 0xCCU, 0xCFU,
+    0xF0U, 0xF3U, 0xFCU, 0xFFU,
+};
+
 /* ── Internal helpers ────────────────────────────────────────────────────── */
 
 static void send_cmd(uint8_t cmd) {
@@ -206,6 +216,52 @@ void SSD1306_WriteString(const char *str) {
   while (*str != '\0')
   {
     SSD1306_WriteChar(*str++);
+  }
+}
+
+void SSD1306_WriteStringLarge(const char *str)
+{
+  while (*str != '\0')
+  {
+    char c = *str++;
+    if ((uint8_t) c < 0x20U || (uint8_t) c > 0x7EU)
+    {
+      c = ' ';
+    }
+
+    uint8_t  page = (uint8_t) (s_cursor / SSD1306_WIDTH);
+    uint8_t  col  = (uint8_t) (s_cursor % SSD1306_WIDTH);
+
+    /* Each large character is 10 data cols + 2 space cols = 12 bytes wide,
+     * and spans 2 pages (16 px tall).  Skip if it would overflow. */
+    if (page + 1U >= PAGES || col + 12U > SSD1306_WIDTH)
+    {
+      break;
+    }
+
+    const uint8_t *glyph = FONT5X8[(uint8_t) c - 0x20U];
+
+    for (uint8_t i = 0U; i < 5U; i++)
+    {
+      uint8_t  g   = glyph[i];
+      uint8_t  lo  = s_expand4[g & 0x0FU];        /* lower 4 bits → page   */
+      uint8_t  hi  = s_expand4[(g >> 4U) & 0x0FU]; /* upper 4 bits → page+1 */
+      uint16_t off = (uint16_t) page * SSD1306_WIDTH + col + (uint16_t) i * 2U;
+
+      s_buf[off]                    = lo;
+      s_buf[off + 1U]               = lo;
+      s_buf[off + SSD1306_WIDTH]     = hi;
+      s_buf[off + SSD1306_WIDTH + 1U] = hi;
+    }
+
+    /* 2-byte inter-character gap (both pages) */
+    uint16_t gap = (uint16_t) page * SSD1306_WIDTH + col + 10U;
+    s_buf[gap]                     = 0x00U;
+    s_buf[gap + 1U]                = 0x00U;
+    s_buf[gap + SSD1306_WIDTH]     = 0x00U;
+    s_buf[gap + SSD1306_WIDTH + 1U] = 0x00U;
+
+    s_cursor += 12U;
   }
 }
 

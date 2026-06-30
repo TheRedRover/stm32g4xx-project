@@ -315,9 +315,9 @@ void ModbusApp_Init(void)
     s_regs[APP_REG_FW_VER_PATCH] = (uint16_t) (ver & 0xFFFFU);
   }
 
-  /* Boot count registers always return 0 (not tracked to avoid flash wear) */
-  s_regs[APP_REG_BOOT_CNT_HI] = 0U;
-  s_regs[APP_REG_BOOT_CNT_LO] = 0U;
+  /* Temperature and humidity default to 0 until written by the Modbus master */
+  s_regs[APP_REG_TEMPERATURE] = 0U;
+  s_regs[APP_REG_HUMIDITY]    = 0U;
 
   /* Modbus slave address from storage (default 0x01 if storage is blank) */
   s_regs[APP_REG_MODBUS_ADDR] = (uint16_t) s_storage.modbus_addr;
@@ -357,8 +357,18 @@ void ModbusApp_GetData(app_data_t *out)
   /* Uptime and boot_count are split across HI/LO register pairs */
   out->uptime_s    = ((uint32_t) s_regs[APP_REG_UPTIME_HI] << 16U) |
                      (uint32_t) s_regs[APP_REG_UPTIME_LO];
-  out->led_on      = (uint8_t) (s_regs[APP_REG_LED_CTRL] & 1U);
-  out->modbus_addr = (uint8_t) s_regs[APP_REG_MODBUS_ADDR];
+  out->led_on          = (uint8_t) (s_regs[APP_REG_LED_CTRL] & 1U);
+  out->modbus_addr     = (uint8_t) s_regs[APP_REG_MODBUS_ADDR];
+  out->temperature_d10 = (int16_t) s_regs[APP_REG_TEMPERATURE];
+  out->humidity_d10    = s_regs[APP_REG_HUMIDITY];
+  out->pressure_d10    = s_regs[APP_REG_PRESSURE];
+}
+
+void ModbusApp_SetSensorData(int16_t temp_d10, uint16_t hum_d10, uint16_t pressure_d10)
+{
+  s_regs[APP_REG_TEMPERATURE] = (uint16_t) temp_d10;
+  s_regs[APP_REG_HUMIDITY]    = hum_d10;
+  s_regs[APP_REG_PRESSURE]    = pressure_d10;
 }
 
 /**
